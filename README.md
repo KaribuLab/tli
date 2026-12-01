@@ -181,6 +181,57 @@ pipelines:
 Si prefieres no exponer las credenciales al resto de los steps, usa *Deployment variables* y marca el step
 con `deployment: <nombre>`; Bitbucket solo las inyecta en ese step.
 
+## Uso en CI (GitLab CI/CD)
+
+La imagen `karibu/tli` incluye `bash`, `git` y certificados CA, y no define un `ENTRYPOINT` restrictivo, por lo que puede usarse directamente en un job de `.gitlab-ci.yml`.
+
+### 1. Guardar las variables en GitLab
+
+En el proyecto (o grupo): **Settings → CI/CD → Variables**. Agrega:
+
+| Variable           | Valor                                                                   | Opciones recomendadas         |
+|--------------------|-------------------------------------------------------------------------|-------------------------------|
+| `TLI_API_KEY`      | API key en claro (`tvok-...`) o cifrada con prefijo `ENC:`              | **Masked and hidden**         |
+| `TLI_API_ENDPOINT` | URL base del API de tareas (`.../v1`)                                   | Estándar                      |
+
+GitLab inyecta estas variables automáticamente en los jobs del pipeline.
+
+### 2. Configurar `.gitlab-ci.yml`
+
+Usa `default:image` para la imagen general del pipeline y sobrescribe `image` únicamente en el job de Titvo:
+
+```yaml
+default:
+  image: node:20   # imagen por defecto del pipeline
+
+stages:
+  - test
+  - security
+
+test:
+  stage: test
+  script:
+    - npm ci
+    - npm test
+
+titvo_scan:
+  stage: security
+  # Recomendado: usa el tag con el digest sha256 para mayor seguridad
+  # (ej. karibu/tli:X.Y.Z@sha256:<digest>). Puedes obtenerlo en Docker Hub o con `docker images --digests`.
+  image: karibu/tli:latest
+  variables:
+    # GitLab Runner hace checkout en HEAD detached; expone la rama para la identificación del repo
+    GITHUB_REF_NAME: "$CI_COMMIT_REF_NAME"
+  script:
+    - tli --version
+    - tli scan --commit "$CI_COMMIT_SHA"
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+      variables:
+        GITHUB_REF_NAME: "$CI_MERGE_REQUEST_SOURCE_BRANCH_NAME"
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+```
+
 ## Integración con Git Hooks
 
 Titvo se puede integrar con git hooks para automatizar el escaneo de seguridad:

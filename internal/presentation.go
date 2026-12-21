@@ -2,16 +2,17 @@ package internal
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"strings"
 )
 
-func WriteResult(out io.Writer, r StatusResult, format string, hook bool) error {
+func WriteResult(out io.Writer, r StatusResult, format string, hook bool, scanErr error) error {
 	if format == "json" && !hook {
-		return writeResultRaw(out, r, format, hook)
+		return writeResultRaw(out, r, format, hook, scanErr)
 	}
-	return writeHumanText(out, func(w io.Writer) error { return writeResultRaw(w, r, format, hook) })
+	return writeHumanText(out, func(w io.Writer) error { return writeResultRaw(w, r, format, hook, scanErr) })
 }
 func writeHumanText(out io.Writer, format func(io.Writer) error) error {
 	var text strings.Builder
@@ -21,7 +22,28 @@ func writeHumanText(out io.Writer, format func(io.Writer) error) error {
 	_, err := io.WriteString(out, SafeTerminalText(text.String()))
 	return err
 }
-func writeResultRaw(out io.Writer, r StatusResult, format string, hook bool) error {
+// scanOutcomeHeading refleja la clasificación autoritativa de scan_wait.go
+// (Waiter.Wait / ValidateResult), que combina el estado remoto externo con el
+// cuerpo del resultado. r.Result por sí solo no alcanza: el estado externo
+// ERROR, o un externo FAILED/WARNING con result.status distinto, no siempre
+// se ven reflejados ahí. "Escaneo completado" queda reservado al único caso
+// en que Wait devolvió scanErr == nil, es decir éxito confirmado.
+func scanOutcomeHeading(scanErr error) string {
+	if scanErr == nil {
+		return "Escaneo completado"
+	}
+	var se *ScanError
+	if errors.As(scanErr, &se) {
+		switch se.Kind {
+		case "findings":
+			return "Escaneo completado · control de seguridad no aprobado"
+		case "incomplete":
+			return "Escaneo no completado · cobertura incompleta"
+		}
+	}
+	return "Error técnico durante el escaneo"
+}
+func writeResultRaw(out io.Writer, r StatusResult, format string, hook bool, scanErr error) error {
 	if hook {
 		if r.ReportUrl != "" {
 			_, e := fmt.Fprintln(out, r.ReportUrl)
@@ -35,7 +57,7 @@ func writeResultRaw(out io.Writer, r StatusResult, format string, hook bool) err
 	if format != "markdown" {
 		return fmt.Errorf("formato no válido")
 	}
-	if _, e := fmt.Fprintf(out, "# El escaneo finalizó con estado: %s\nReporte: %s\nNúmero de issues: %d\n", r.Result.Status, r.ReportUrl, r.Result.NumberOfIssues); e != nil {
+	if _, e := fmt.Fprintf(out, "# %s\nEstado: %s\nReporte: %s\nNúmero de issues: %d\n", scanOutcomeHeading(scanErr), r.Result.Status, r.ReportUrl, r.Result.NumberOfIssues); e != nil {
 		return e
 	}
 	if r.Result.Coverage != nil {

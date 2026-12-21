@@ -194,7 +194,7 @@ func (m Menu) runNumeric(ctx context.Context) error {
 					ticker.Stop()
 				}
 				if result.ScanID != "" {
-					if e = WriteResult(m.Out, result, "markdown", false); e != nil {
+					if e = WriteResult(m.Out, result, "markdown", false, scanErr); e != nil {
 						return e
 					}
 				}

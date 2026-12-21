@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"strings"
 	"testing"
@@ -118,7 +119,7 @@ func TestGitHookURLOnly(t *testing.T) {
 func TestMarkdownFindings(t *testing.T) {
 	r := StatusResult{ScanID: "fixture", ReportUrl: "https://report.test", Result: ScanResult{Status: "FAILED", Annotations: []Annotation{{Title: "injection", Description: "untrusted input", Path: "main.go", Line: 9, Recommendation: "validate input"}}}}
 	var out bytes.Buffer
-	if e := WriteResult(&out, r, "markdown", false); e != nil {
+	if e := WriteResult(&out, r, "markdown", false, &ScanError{Kind: "findings", Err: errors.New("findings")}); e != nil {
 		t.Fatal(e)
 	}
 	for _, word := range []string{"injection", "untrusted input", "main.go", "9", "validate input", "https://report.test"} {

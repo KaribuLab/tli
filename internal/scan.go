@@ -57,7 +57,7 @@ func runScanWithService(cmd *cobra.Command, args []string, s ScanService) error 
 	hook, _ := cmd.Flags().GetBool("githook")
 	result, e := s.Scan(cmd.Context(), o, "", nil)
 	if result.ScanID != "" {
-		if err := WriteResult(cmd.OutOrStdout(), result, format, hook); err != nil {
+		if err := WriteResult(cmd.OutOrStdout(), result, format, hook, e); err != nil {
 			return err
 		}
 	}

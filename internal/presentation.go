@@ -21,6 +21,20 @@ func writeHumanText(out io.Writer, format func(io.Writer) error) error {
 	_, err := io.WriteString(out, SafeTerminalText(text.String()))
 	return err
 }
+func scanOutcomeHeading(r ScanResult) string {
+	if r.Error != nil && r.Error != "" && r.Error != false {
+		return "Error técnico durante el escaneo"
+	}
+	if r.Incomplete != nil || r.Coverage == nil || !r.Coverage.Complete || len(r.Coverage.Errors) > 0 {
+		return "Escaneo no completado · cobertura incompleta"
+	}
+	switch r.Status {
+	case "FAILED", "WARNING":
+		return "Escaneo completado · control de seguridad no aprobado"
+	default:
+		return "Escaneo completado"
+	}
+}
 func writeResultRaw(out io.Writer, r StatusResult, format string, hook bool) error {
 	if hook {
 		if r.ReportUrl != "" {
@@ -35,7 +49,7 @@ func writeResultRaw(out io.Writer, r StatusResult, format string, hook bool) err
 	if format != "markdown" {
 		return fmt.Errorf("formato no válido")
 	}
-	if _, e := fmt.Fprintf(out, "# El escaneo finalizó con estado: %s\nReporte: %s\nNúmero de issues: %d\n", r.Result.Status, r.ReportUrl, r.Result.NumberOfIssues); e != nil {
+	if _, e := fmt.Fprintf(out, "# %s\nEstado: %s\nReporte: %s\nNúmero de issues: %d\n", scanOutcomeHeading(r.Result), r.Result.Status, r.ReportUrl, r.Result.NumberOfIssues); e != nil {
 		return e
 	}
 	if r.Result.Coverage != nil {

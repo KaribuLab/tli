@@ -34,12 +34,12 @@ func TestInlineReviewHumanControlInjection(t *testing.T) {
 		t.Fatal("human preview controls")
 	}
 	out.Reset()
-	WriteResult(&out, r, "markdown", false)
+	WriteResult(&out, r, "markdown", false, nil)
 	if strings.ContainsAny(out.String(), "\x1b\a") {
 		t.Fatal("human result controls")
 	}
 	out.Reset()
-	WriteResult(&out, r, "json", false)
+	WriteResult(&out, r, "json", false, nil)
 	var raw StatusResult
 	if e := json.Unmarshal(out.Bytes(), &raw); e != nil || raw.ReportUrl != attack || raw.Result.Annotations[0].Code != attack {
 		t.Fatal("machine data changed", e)

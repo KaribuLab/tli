@@ -52,7 +52,7 @@ func TestMarkdownIncludesCoverageErrors(t *testing.T) {
 	r := terminalFixture("COMPLETED").Result
 	r.Result.Coverage = &ScanCoverage{Errors: []string{"batch missing", "decode failure"}}
 	var out bytes.Buffer
-	if e := WriteResult(&out, r, "markdown", false); e != nil {
+	if e := WriteResult(&out, r, "markdown", false, nil); e != nil {
 		t.Fatal(e)
 	}
 	for _, cause := range r.Result.Coverage.Errors {
